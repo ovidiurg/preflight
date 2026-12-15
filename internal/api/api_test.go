@@ -133,7 +133,8 @@ func TestLandingPage(t *testing.T) {
 	}
 	csp := resp.Header.Get("Content-Security-Policy")
 	if csp == "" || !strings.Contains(csp, "style-src 'sha256-") || strings.Contains(csp, "unsafe-inline") ||
-		!strings.Contains(csp, "require-trusted-types-for 'script'") || !strings.Contains(csp, "trusted-types 'none'") {
+		strings.Contains(csp, "styleHash") || !strings.Contains(csp, "require-trusted-types-for 'script'") ||
+		!strings.Contains(csp, "trusted-types 'none'") {
 		t.Fatalf("CSP = %q", csp)
 	}
 	if strings.Contains(body, `href="/style.css"`) || !strings.Contains(body, "<style>") || !strings.Contains(body, ":root{") {
