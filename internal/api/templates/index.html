@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{if .Domain}}Preflight {{.Domain}} — email deliverability{{else}}Email deliverability preflight — SPF, DKIM, DMARC, MTA-STS{{end}}</title>
+<meta name="description" content="Check SPF, DKIM, DMARC, MTA-STS, DNSSEC and MX TLS for a domain. Free, no signup.">
+<link rel="canonical" href="{{.BaseURL}}/">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="/"><i></i>preflight</a>
+  <nav><a href="#api">API</a><a href="/llms.txt">llms.txt</a><a href="/openapi.json">OpenAPI</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="eyebrow">email deliverability preflight</div>
+  <h1>Will this domain<br><span>reach the inbox?</span></h1>
+  <p class="lede">SPF, DKIM, DMARC, MTA-STS, DNSSEC and MX TLS in one check. Free, no signup, no tracking.</p>
+
+  <form class="check" method="get" action="/">
+    <div class="full">
+      <label for="domain">Domain</label>
+      <input id="domain" name="domain" value="{{.Domain}}" placeholder="example.com" required autocomplete="off">
+    </div>
+    <div>
+      <label for="selector">DKIM selector (optional)</label>
+      <input id="selector" name="selector" value="{{.Selector}}" placeholder="mail, google, s1…" autocomplete="off">
+    </div>
+    <div>
+      <label for="ip">Sending IP (optional)</label>
+      <input id="ip" name="ip" value="{{.IP}}" placeholder="203.0.113.10" autocomplete="off">
+    </div>
+    <div class="full"><button type="submit">Run preflight</button><a class="reset" href="/">Clear</a></div>
+  </form>
+  <p class="hint">Leave the DKIM selector empty to auto-detect. Results are cached for one hour; we do not store the domain, messages or IPs. <a href="#howto">How to read these values from a header ↓</a></p>
+
+  {{if .Error}}<div class="error">{{.Error}}</div>{{end}}
+
+  {{if .Report}}
+  <section class="report">
+    <div class="score">
+      <div class="num">{{.Report.Score}}</div>
+      <div>
+        <div class="grade">grade {{.Report.Grade}} · {{len .Report.Checks}} checks</div>
+        <div class="domain">{{.Report.Domain}}</div>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Check</th><th>Status</th><th>Details</th></tr></thead>
+      <tbody>
+      {{range .Report.Checks}}
+        <tr>
+          <td><strong>{{.Title}}</strong><div class="fix">{{.ID}}</div></td>
+          <td><span class="pill {{.Status}}">{{.Status}}</span></td>
+          <td>{{.Message}}{{if and .Fix (ne .Status "pass")}}<div class="fix">Fix: {{.Fix}}</div>{{end}}{{range .Details}}<div class="fix">{{.}}</div>{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{if .Report.Recommendations}}
+    <div class="fixes">
+      <strong>What to fix first</strong>
+      <ol>{{range .Report.Recommendations}}<li>{{.}}</li>{{end}}</ol>
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
+  <section id="api">
+    <h2>API</h2>
+    <p class="lede">The same checks over JSON. No key required during the beta.</p>
+    <pre>curl "{{.BaseURL}}/v1/domain/example.com"
+curl -X POST "{{.BaseURL}}/v1/preflight" -H 'Content-Type: application/json' \
+  -d '{"domain":"example.com","dkim_selectors":["mail"],"sending_ips":["203.0.113.10"]}'</pre>
+    <p class="hint">Bulk: <code>POST /v1/bulk</code> (max 10 domains) · header analysis: <code>POST /v1/verify</code> · optional beta key: <code>X-API-Key</code></p>
+    <p class="hint">Machine-readable docs: <a href="/llms.txt">/llms.txt</a> · <a href="/openapi.json">/openapi.json</a> · MCP: <code>POST /mcp</code></p>
+  </section>
+
+  <section id="howto">
+    <h2>What to enter</h2>
+    <div class="howto">
+      <div class="card">
+        <h3>Domain</h3>
+        <p>The domain that sends the mail, i.e. the one in the From address. It is the domain whose SPF, DKIM and DMARC records are audited.</p>
+      </div>
+      <div class="card">
+        <h3>DKIM selector</h3>
+        <p>The <code>s=</code> tag in <code>DKIM-Signature</code>, looked up at <code>&lt;s&gt;._domainkey.&lt;d&gt;</code>. Leave it empty to try common selectors; an explicit value is checked exactly.</p>
+      </div>
+      <div class="card">
+        <h3>Sending IP</h3>
+        <p>The SMTP client that delivered the message: <code>client-ip=</code> in <code>Received-SPF</code>, or the IP in the topmost <code>Received: from</code>. Used for SPF, PTR and blocklists.</p>
+      </div>
+    </div>
+
+    <pre class="example">DKIM-Signature: v=1; ... d=accounts.google.com; s=20260707; ...
+Received: from mail-sor-f69.google.com (209.85.220.69) by mx.google.com ...
+Received-SPF: pass ... client-ip=209.85.220.69
+
+domain: accounts.google.com   selector: 20260707   sending IP: 209.85.220.69</pre>
+    <p class="hint">Gmail: “Show original”. Outlook: “View message source”. The topmost <code>Received</code> line is the last hop, not the original sender.</p>
+  </section>
+
+  <section id="faq">
+    <h2>FAQ</h2>
+    <details>
+      <summary>Why does an explicit DKIM selector lower the score?</summary>
+      <p>An explicit selector is verified exactly. If it does not exist, the DKIM group scores zero and the report names the selector; when another common selector works, the report points to it. Leave the field empty for auto-detection.</p>
+    </details>
+    <details>
+      <summary>Do empty fields change the result?</summary>
+      <p>Yes. Without a selector, common selectors are tried and a missing key only warns. Without sending IPs, SPF evaluation, PTR and blocklist checks are skipped.</p>
+    </details>
+    <details>
+      <summary>Is a low score the same as landing in spam?</summary>
+      <p>No. The score reflects DNS policy and infrastructure, not reputation or content. A domain can score well and still be filtered, or score lower and deliver fine.</p>
+    </details>
+    <details>
+      <summary>Why is google.com not 100?</summary>
+      <p>Its public policy uses <code>~all</code> and BIMI without a logo, and Google's date-based DKIM selectors may publish revoked (empty <code>p=</code>) keys. The report shows what DNS says; it does not assume provider intent.</p>
+    </details>
+  </section>
+</main>
+<footer><div class="wrap">preflight · {{.Version}} · <a href="https://pinkaddress.org/">pinkaddress.org</a></div></footer>
+</body>
+</html>
