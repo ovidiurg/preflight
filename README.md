@@ -99,6 +99,13 @@ GitHub Actions runs `gofmt`, `go vet`, `go test -race`, `go build` and
 Tests are hermetic: DNS is a fake resolver, the DNSSEC path uses an
 in-process DNS server, and the API tests use `httptest` with `CHECK_TLS=false`.
 
+## Deployment example
+
+See [`deploy.example/`](deploy.example/) for a generic systemd + Apache
+reverse-proxy + health-check setup with placeholder hostnames
+(`preflight.example.com`) and no real configuration or secrets. Adapt the
+paths, domain and certificate names to your own host.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

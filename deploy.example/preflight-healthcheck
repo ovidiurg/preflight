@@ -1,0 +1,61 @@
+#!/bin/bash
+# Example health check: local service, public API and TLS certificate.
+# Sends mail to root only on state transitions (ok -> fail, fail -> ok).
+set -u
+
+STATE_DIR=/var/lib/preflight-health
+STATE_FILE=$STATE_DIR/status
+HOST=preflight.example.com
+NOW=$(date -Is)
+
+mkdir -p "$STATE_DIR"
+chmod 700 "$STATE_DIR"
+
+reasons=()
+
+if ! systemctl is-active --quiet preflight; then
+	reasons+=("preflight.service is not active")
+fi
+
+if ! health=$(curl -fsS --max-time 5 http://127.0.0.1:8090/healthz 2>/dev/null); then
+	reasons+=("local healthz request failed")
+elif [[ $health != *'"status":"ok"'* ]]; then
+	reasons+=("local healthz is not ok: $health")
+fi
+
+report=$(curl -fsS --max-time 20 "https://$HOST/v1/domain/example.com" 2>/dev/null)
+if [[ -z $report ]]; then
+	reasons+=("public API request failed")
+else
+	score=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["score"])' <<<"$report" 2>/dev/null || echo 0)
+	if ((score < 90)); then
+		reasons+=("public API score is $score (<90)")
+	fi
+fi
+
+if ! echo | openssl s_client -connect "$HOST:443" -servername "$HOST" 2>/dev/null |
+	openssl x509 -noout -checkend 604800 >/dev/null 2>&1; then
+	reasons+=("TLS certificate is invalid or expires within 7 days")
+fi
+
+prev=ok
+[[ -f $STATE_FILE ]] && prev=$(<"$STATE_FILE")
+
+if ((${#reasons[@]} == 0)); then
+	if [[ $prev != ok ]]; then
+		printf 'To: root\nSubject: [preflight] recovered\n\nPreflight is healthy again on %s at %s.\n' \
+			"$(hostname)" "$NOW" | /usr/sbin/sendmail -t
+	fi
+	echo ok >"$STATE_FILE"
+	exit 0
+fi
+
+body=$(printf '%s\n' "${reasons[@]}")
+if [[ $prev != fail ]]; then
+	printf 'To: root\nSubject: [preflight] health check failed\n\n%s\n\nHost: %s\nTime: %s\n' \
+		"$body" "$(hostname)" "$NOW" | /usr/sbin/sendmail -t
+fi
+echo fail >"$STATE_FILE"
+logger -t preflight-health '%s' "$body"
+printf '%s\n' "$body"
+exit 1
