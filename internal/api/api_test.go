@@ -132,12 +132,12 @@ func TestLandingPage(t *testing.T) {
 		}
 	}
 	csp := resp.Header.Get("Content-Security-Policy")
-	if csp == "" || !strings.Contains(csp, "style-src 'self'") || strings.Contains(csp, "unsafe-inline") ||
+	if csp == "" || !strings.Contains(csp, "style-src 'sha256-") || strings.Contains(csp, "unsafe-inline") ||
 		!strings.Contains(csp, "require-trusted-types-for 'script'") || !strings.Contains(csp, "trusted-types 'none'") {
 		t.Fatalf("CSP = %q", csp)
 	}
-	if !strings.Contains(body, `href="/style.css"`) || strings.Contains(body, "<style>") {
-		t.Fatal("landing should use the external stylesheet")
+	if strings.Contains(body, `href="/style.css"`) || !strings.Contains(body, "<style>") || !strings.Contains(body, ":root{") {
+		t.Fatal("landing should inline the stylesheet with a CSP hash")
 	}
 	cssResp, cssBody := getBody(t, ts.URL+"/style.css")
 	if cssResp.StatusCode != http.StatusOK || !strings.Contains(cssResp.Header.Get("Content-Type"), "text/css") || !strings.Contains(cssBody, ":root{") {

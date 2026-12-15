@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -27,6 +29,7 @@ const Version = "0.1.0"
 
 type Server struct {
 	baseURL    string
+	styleHash  string
 	checker    *checks.Checker
 	cache      *cache.Cache
 	tmpl       *template.Template
@@ -39,9 +42,16 @@ type Server struct {
 }
 
 func New(baseURL string, checker *checks.Checker) *Server {
-	t := template.Must(template.ParseFS(tmplFS, "templates/index.html"))
+	raw, err := tmplFS.ReadFile("templates/index.html")
+	if err != nil {
+		panic(err)
+	}
+	page := strings.Replace(string(raw), `<link rel="stylesheet" href="/style.css">`, "<style>"+string(styleCSS)+"</style>", 1)
+	t := template.Must(template.New("index.html").Parse(page))
+	sum := sha256.Sum256(styleCSS)
 	return &Server{
 		baseURL:     strings.TrimSuffix(baseURL, "/"),
+		styleHash:   base64.StdEncoding.EncodeToString(sum[:]),
 		checker:     checker,
 		cache:       cache.New(time.Hour, 2000),
 		tmpl:        t,
@@ -97,7 +107,7 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'sha256-'+s.styleHash+''; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'")
 	w.Header().Set("Cache-Control", "public, max-age=300, must-revalidate")
 	w.Header().Add("Link", fmt.Sprintf("<%s/llms.txt>; rel=\"describedby\"", s.baseURL))
 
