@@ -63,6 +63,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/bulk", s.bulk)
 	mux.HandleFunc("POST /v1/verify", s.verify)
 	mux.HandleFunc("GET /llms.txt", s.llms)
+	mux.HandleFunc("GET /llms-full.txt", s.llmsFull)
 	mux.HandleFunc("GET /openapi.json", s.openapi)
 	mux.HandleFunc("GET /robots.txt", s.robots)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
@@ -97,6 +98,7 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	w.Header().Set("Cache-Control", "public, max-age=300, must-revalidate")
+	w.Header().Add("Link", fmt.Sprintf("<%s/llms.txt>; rel=\"describedby\"", s.baseURL))
 
 	domain := strings.TrimSpace(r.URL.Query().Get("domain"))
 	selector := strings.TrimSpace(r.URL.Query().Get("selector"))

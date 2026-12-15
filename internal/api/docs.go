@@ -9,58 +9,129 @@ import (
 )
 
 func (s *Server) llms(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	fmt.Fprintf(w, `# Preflight — email deliverability API
+	fmt.Fprintf(w, `# Preflight
 
-Check SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DNSSEC, BIMI, MX/PTR/TLS and
-blocklists for a domain. Free during the beta, no account, no tracking.
+> Free email deliverability preflight for a domain: SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DNSSEC presence, BIMI, MX/PTR/STARTTLS and DNSBL, with a score, grade and fixes. No accounts, no tracking.
+
+Base URL: %[1]s/
+
+## Start here
+
+- [Landing, field guide and FAQ](%[1]s/): manual form and how to read domain, DKIM selector and sending IP from an email header
+- [Full API reference](%[1]s/llms-full.txt): endpoints, JSON fields, MCP transport, limits and examples
+- [OpenAPI 3.1 schema](%[1]s/openapi.json): machine-readable schema
+- [Agent skill](https://github.com/ovidiurg/preflight/blob/master/skill/SKILL.md): when and how to use the API
 
 ## Endpoints
 
-GET %[1]s/v1/domain/{domain}
-    Optional query: selectors=mail,google  ips=203.0.113.10  tls=false
-
-POST %[1]s/v1/preflight
-    {"domain":"example.com","dkim_selectors":["mail"],"sending_ips":["203.0.113.10"]}
-
-POST %[1]s/v1/bulk
-    {"domains":["a.example","b.example"],"dkim_selectors":["mail"],"sending_ips":["203.0.113.10"]}
-    Up to 10 domains; per-domain errors are returned in "errors".
-
-POST %[1]s/v1/verify
-    {"raw":"From: ...\nDKIM-Signature: ... d=example.com; s=mail; ...\n..."}
-    Extracts From domain, Return-Path domain, DKIM selectors and sending IP,
-    then runs the checks. Signatures are not cryptographically verified.
-
-GET %[1]s/v1/version
-GET %[1]s/healthz
-POST %[1]s/mcp    Streamable HTTP: initialize, tools/list, tools/call, ping
-    initialize returns Mcp-Session-Id; send it on every later request.
-    Notifications return 202; GET returns 405; DELETE ends the session.
-
-## Examples
-
-curl "%[1]s/v1/domain/example.com"
-curl -X POST "%[1]s/v1/preflight" -H 'Content-Type: application/json' \
-  -d '{"domain":"example.com","sending_ips":["203.0.113.10"]}'
-
-## Choosing inputs
-
-- domain: the From/signing domain whose SPF, DKIM and DMARC you audit.
-- dkim_selectors: the s= tag from DKIM-Signature, looked up at
-  <s>._domainkey.<d>; leave empty to try common selectors.
-- sending_ips: the SMTP client IP from Received-SPF client-ip= or the
-  topmost Received: from line; used for SPF, PTR and DNSBL.
+- [Domain report](%[1]s/v1/domain/{domain}): GET; optional query selectors=mail,google, ips=203.0.113.10, tls=false
+- [Preflight check](%[1]s/v1/preflight): POST JSON with domain, dkim_selectors, sending_ips
+- [Bulk check](%[1]s/v1/bulk): POST up to 10 domains
+- [Header analysis](%[1]s/v1/verify): POST raw message headers; extracts From, Return-Path, DKIM selector and sending IP
+- [MCP endpoint](%[1]s/mcp): Streamable HTTP 2025-06-18, tool preflight_domain
+- [Version](%[1]s/v1/version) and [health](%[1]s/healthz)
 
 ## Notes
 
-- Results are cached for one hour; the same request is cheap.
-- Free tier: 30 requests/minute/IP; an optional X-API-Key (beta key,
-  set by the operator) raises it to 300/minute. 429 includes Retry-After.
-- Bulk accepts at most 10 domains; verify accepts at most 32 KiB.
-- The report has a 0-100 score, a grade A-F and a recommendations list.
+- Free tier: 30 requests/minute/IP; an optional X-API-Key raises it to 300/minute.
+- Results are cached for one hour; max 10 selectors and 5 sending IPs per request.
+- Bulk max 10 domains; verify and MCP bodies max 32 KiB.
 - This API never sends email and stores no message content or raw headers.
+`, s.baseURL)
+}
+
+func (s *Server) llmsFull(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	fmt.Fprintf(w, `# Preflight — full API reference
+
+> Free email deliverability preflight for a domain: SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DNSSEC presence, BIMI, MX/PTR/STARTTLS and DNSBL, with a score, grade and fixes. No accounts, no tracking, no data at rest.
+
+Base URL: %[1]s/
+
+## Domain report
+
+GET %[1]s/v1/domain/{domain}
+
+Optional query parameters:
+
+- selectors=mail,google — DKIM selectors (max 10)
+- ips=203.0.113.10 — sending IPs (max 5, comma-separated)
+- tls=false — skip MX STARTTLS probes
+
+Example:
+
+    curl "%[1]s/v1/domain/example.com"
+
+## Preflight check
+
+POST %[1]s/v1/preflight with Content-Type: application/json:
+
+    {"domain":"example.com","dkim_selectors":["mail"],"sending_ips":["203.0.113.10"]}
+
+Fields: domain (required), dkim_selectors (array, max 10), sending_ips (array, max 5), check_tls (boolean, optional).
+
+## Bulk check
+
+POST %[1]s/v1/bulk:
+
+    {"domains":["a.example","b.example"],"dkim_selectors":["mail"],"sending_ips":["203.0.113.10"]}
+
+Up to 10 domains. Response: {"reports":[...],"errors":[{"domain":"...","error":"..."}]}.
+
+## Header analysis
+
+POST %[1]s/v1/verify with a JSON body {"raw":"<message headers and body>"} (max 32 KiB; only headers are parsed).
+
+It extracts the From domain, Return-Path domain, DKIM d=/s= pairs and the sending IP (Received-SPF client-ip= or the topmost Received: from line), then runs the checks for the From domain.
+
+Example header:
+
+    DKIM-Signature: v=1; ... d=accounts.google.com; s=20260707; ...
+    Received: from mail-sor-f69.google.com (209.85.220.69) ...
+    Received-SPF: pass ... client-ip=209.85.220.69
+
+DKIM signatures are not cryptographically verified; the report checks DNS keys and policy. SPF in the report is evaluated for the From domain; delivery SPF uses the Return-Path domain.
+
+## Response model
+
+    {"domain":"example.com","score":100,"grade":"A","checks":[...],
+     "recommendations":[...],"checked_at":"...","cached":false}
+
+- score: 0-100; grade: A-F
+- checks[]: id, group, title, status (pass, warn, fail, info), message, optional fix, details
+- recommendations: fixes ordered by weight
+- weights: DMARC 30, SPF 25, DKIM 25, infra 7, MTA-STS 5, TLS-RPT 3, DNSSEC 3, BIMI 2; DNSBL does not change the score
+- cache hits are cheap; results are cached for one hour
+
+## MCP transport
+
+POST %[1]s/mcp implements MCP Streamable HTTP (protocol 2025-06-18) with one tool, preflight_domain:
+
+    {"domain":"example.com","selectors":["mail"],"sending_ips":["203.0.113.10"]}
+
+Flow:
+
+1. initialize returns an Mcp-Session-Id response header.
+2. Send Mcp-Session-Id and MCP-Protocol-Version: 2025-06-18 on later requests.
+3. Notifications return 202; GET /mcp returns 405; DELETE /mcp ends the session (204).
+4. Responses are JSON, or SSE when the client accepts only text/event-stream.
+5. Batches are rejected; body max 32 KiB; Origin allowlist applies.
+
+## Limits and headers
+
+- 30 requests/minute/IP; optional X-API-Key raises it to 300/minute; 429 carries Retry-After
+- invalid API key: 401; invalid input: 400; body too large: 413
+- API and MCP responses are Cache-Control: no-store and X-Robots-Tag: noindex
+- this API never sends email and stores no message content or raw headers
+
+## Other
+
+- [Landing, field guide and FAQ](%[1]s/)
+- [OpenAPI 3.1 schema](%[1]s/openapi.json)
+- [Short llms.txt](%[1]s/llms.txt)
 `, s.baseURL)
 }
 

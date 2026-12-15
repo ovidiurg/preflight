@@ -117,6 +117,7 @@ Batches are rejected; send one JSON-RPC message per POST.
 
 ## Files
 
-- `https://preflight.pinkaddress.org/llms.txt` — short API notes;
+- `https://preflight.pinkaddress.org/llms.txt` — llmstxt.org index with links;
+- `https://preflight.pinkaddress.org/llms-full.txt` — full API reference;
 - `https://preflight.pinkaddress.org/openapi.json` — schema;
 - `https://preflight.pinkaddress.org/` — HTML form with a field guide and FAQ.

@@ -44,7 +44,8 @@ POST /v1/verify             extract From/DKIM/IP from raw headers and run checks
 GET  /healthz               liveness
 GET  /v1/version            version
 GET  /style.css             landing stylesheet
-GET  /llms.txt              machine-readable usage notes
+GET  /llms.txt              llmstxt.org index with links to docs
+GET  /llms-full.txt         full API reference in Markdown
 GET  /openapi.json          OpenAPI 3.1 schema
 POST /mcp                   MCP Streamable HTTP (preflight_domain)
 GET /mcp                    405, no server-initiated stream

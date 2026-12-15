@@ -148,6 +148,9 @@ func TestLandingPage(t *testing.T) {
 	if resp.Header.Get("X-Robots-Tag") != "" {
 		t.Fatal("landing page must stay indexable")
 	}
+	if !strings.Contains(resp.Header.Get("Link"), `rel="describedby"`) {
+		t.Fatalf("Link header = %q", resp.Header.Get("Link"))
+	}
 }
 
 func TestLandingPageWithReport(t *testing.T) {
@@ -280,8 +283,17 @@ func TestDocsEndpoints(t *testing.T) {
 	ts := newTestServer(t)
 
 	resp, body := getBody(t, ts.URL+"/llms.txt")
-	if resp.StatusCode != http.StatusOK || !strings.Contains(body, "/v1/domain/") {
-		t.Fatalf("llms.txt status = %d", resp.StatusCode)
+	if resp.StatusCode != http.StatusOK ||
+		!strings.Contains(body, "# Preflight") ||
+		!strings.Contains(body, "Base URL: https://preflight.test/") ||
+		!strings.Contains(body, "- [Full API reference](https://preflight.test/llms-full.txt)") {
+		t.Fatalf("llms.txt status = %d: %s", resp.StatusCode, body)
+	}
+	resp, body = getBody(t, ts.URL+"/llms-full.txt")
+	if resp.StatusCode != http.StatusOK ||
+		!strings.Contains(body, "POST https://preflight.test/v1/verify") ||
+		!strings.Contains(body, "Mcp-Session-Id") {
+		t.Fatalf("llms-full.txt status = %d: %s", resp.StatusCode, body)
 	}
 
 	resp, body = getBody(t, ts.URL+"/openapi.json")
