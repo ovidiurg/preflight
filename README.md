@@ -1,5 +1,7 @@
 # Preflight
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/ovidiurg/preflight)](https://m8ven.ai/mcp/ovidiurg/preflight?s=readme)
+
 Email deliverability preflight: one check for SPF, DKIM, DMARC, MTA-STS,
 TLS-RPT, DNSSEC presence, BIMI, MX/PTR/TLS and DNSBL, delivered as a JSON
 HTTP API, an HTML page and an MCP endpoint.
@@ -85,7 +87,8 @@ PREFLIGHT_API_KEY=change-me
 
 `POST /mcp` exposes `preflight_domain` over MCP Streamable HTTP
 (`2025-06-18`) with read-only tool annotations. `server.json` is the published MCP Registry manifest for
-`io.github.ovidiurg/preflight@0.1.0`.
+`io.github.ovidiurg/preflight@0.1.0`. The server is independently inspected and
+listed on [M8ven](https://m8ven.ai/mcp/ovidiurg/preflight).
 
 ## Tests
 

@@ -44,6 +44,7 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 pre{background:#151215;color:#f4f2f1;padding:14px;overflow:auto;font-size:13px}
 footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:13px}
 footer a{color:var(--pink);text-decoration:none}
+footer img{vertical-align:middle}
 h2{font-size:24px;margin:40px 0 8px;letter-spacing:-.01em}
 .howto{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
 .card{background:#fff;border:1px solid var(--line);padding:16px}

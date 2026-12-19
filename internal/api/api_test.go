@@ -126,7 +126,7 @@ func TestLandingPage(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d", resp.StatusCode)
 	}
-	for _, want := range []string{"Run preflight", "OpenAPI", "llms.txt", "What to enter", "FAQ", "How to read these values"} {
+	for _, want := range []string{"Run preflight", "OpenAPI", "llms.txt", "What to enter", "FAQ", "How to read these values", "https://m8ven.ai/badge/mcp/ovidiurg/preflight"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("landing page missing %q", want)
 		}
@@ -134,7 +134,7 @@ func TestLandingPage(t *testing.T) {
 	csp := resp.Header.Get("Content-Security-Policy")
 	if csp == "" || !strings.Contains(csp, "style-src 'sha256-") || strings.Contains(csp, "unsafe-inline") ||
 		strings.Contains(csp, "styleHash") || !strings.Contains(csp, "require-trusted-types-for 'script'") ||
-		!strings.Contains(csp, "trusted-types 'none'") {
+		!strings.Contains(csp, "trusted-types 'none'") || !strings.Contains(csp, "img-src 'self' data: https://m8ven.ai") {
 		t.Fatalf("CSP = %q", csp)
 	}
 	if strings.Contains(body, `href="/style.css"`) || !strings.Contains(body, "<style>") || !strings.Contains(body, ":root{") {
